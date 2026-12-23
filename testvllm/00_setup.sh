@@ -14,4 +14,4 @@ fi
 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-touch .venv/.setup-complete
+cp requirements.txt .venv/.setup-complete

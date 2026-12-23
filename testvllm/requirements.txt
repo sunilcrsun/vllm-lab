@@ -1,3 +1,5 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 # PyPI's vllm wheel is the CUDA build; the CPU build is only on GitHub releases.
 vllm @ https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0%2Bcpu-cp38-abi3-manylinux_2_39_x86_64.whl
+gradio==6.34.0
+matplotlib==3.11.2
