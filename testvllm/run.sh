@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./run.sh [2|4|5|6]   (default: 2)
+# Usage: ./run.sh [2|4|5|6|7]   (default: 2)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -8,7 +8,8 @@ case "${1:-2}" in
   4) exec python3 04_paged_memory.py ;;  # standard library only
   5) script=05_start_api_server.py ;;
   6) script=06_load_test.py ;;
-  *) echo "Usage: $0 [2|4|5|6]" >&2; exit 2 ;;
+  7) script=07_compare_settings.py ;;
+  *) echo "Usage: $0 [2|4|5|6|7]" >&2; exit 2 ;;
 esac
 
 [[ -f .venv/.setup-complete ]] || ./00_setup.sh
