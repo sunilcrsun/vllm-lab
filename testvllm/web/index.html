@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vLLM on a CPU: six recorded runs</title>
+<meta name="description" content="Recorded speed and output of SmolLM-135M running in vLLM on a 4-vCPU machine, with and without a warm kernel cache.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231f6f5c' d='M1 3h5v4H1zM1 9h14v4H1z'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f1f4f2; --panel: #fff; --ink: #17211e; --soft: #54625d; --line: #d3dcd7;
+  --warm: #1f6f5c; --cold: #b4481e; --pick: #e3ede8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131a18; --panel: #1b2421; --ink: #e8efec; --soft: #a0b0aa; --line: #33403b;
+    --warm: #5dbb9f; --cold: #ee8a5c; --pick: #24332e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 1.25rem 3rem; }
+h1 { font-size: clamp(1.9rem, 5vw, 3.1rem); line-height: 1.1; letter-spacing: -.025em; margin: 0 0 1rem; max-width: 20ch; text-wrap: balance; }
+h2 { font-size: 1.2rem; margin: 0 0 .25rem; }
+p { margin: 0; max-width: 65ch; }
+.soft { color: var(--soft); }
+section { margin-top: 3rem; }
+.runs { list-style: none; margin: 1.25rem 0 0; padding: 0; }
+.run {
+  display: grid; grid-template-columns: 4.5rem 1fr 9.5rem; gap: 1rem; align-items: center;
+  width: 100%; padding: .65rem .75rem; border: 0; border-radius: 6px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.run:hover, .run[aria-pressed=true] { background: var(--pick); }
+.run[aria-pressed=true] { font-weight: 650; }
+.bar { display: block; height: 1.1rem; border-radius: 2px; background: var(--warm); }
+.cold .bar { background: var(--cold); }
+.figures { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; }
+.player { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: clamp(1rem, 3vw, 1.75rem); }
+.top { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; }
+.play { border: 0; border-radius: 6px; padding: .65rem 1.1rem; background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+.play:hover { background: var(--warm); }
+.prompt { margin-top: 1.25rem; }
+.output { margin-top: .75rem; min-height: 9.5rem; font-size: 1.15rem; white-space: pre-line; overflow-wrap: anywhere; }
+.clock { font-variant-numeric: tabular-nums; }
+.note { font-size: .9rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 1rem 0 0; }
+dt { color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 34rem) {
+  .run { grid-template-columns: 1fr auto; gap: .3rem 1rem; }
+  .track { grid-column: 1 / -1; grid-row: 2; }
+  .output { min-height: 13rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="headline">vLLM on a CPU, six recorded runs</h1>
+    <p class="soft" id="intro">Loading the recorded results.</p>
+  </header>
+
+  <section>
+    <h2>Time to generate 50 tokens</h2>
+    <p class="soft">Shorter is faster. Select a run to see what it wrote.</p>
+    <ol class="runs" id="runs"></ol>
+  </section>
+
+  <section class="player" aria-labelledby="run-title">
+    <div class="top">
+      <div>
+        <h2 id="run-title">Run output</h2>
+        <p class="soft clock" id="clock"></p>
+      </div>
+      <button class="play" id="play" type="button" disabled>Replay at recorded speed</button>
+    </div>
+    <p class="prompt soft">Prompt: Explain what a large language model is in simple terms.</p>
+    <p class="output" id="output"></p>
+    <p class="soft note">Recorded text, not live generation. It shows the first 200 characters of each answer. Replay spreads them evenly over the measured time. SmolLM-135M is a very small model, so expect mistakes in what it says.</p>
+  </section>
+
+  <section>
+    <h2>How it was measured</h2>
+    <p>Each run started a new process and sent one prompt. The time covers generation only, not loading the model. There is no HuggingFace baseline yet, so these results don't show whether vLLM is faster.</p>
+    <dl id="setup"></dl>
+  </section>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const secs = (n) => `${n.toFixed(2)} s`;
+let runs = [];
+let current = 0;
+let frame = 0;
+
+function select(index) {
+  cancelAnimationFrame(frame);
+  current = index;
+  const run = runs[index];
+  document.querySelectorAll('.run').forEach((el, i) => el.setAttribute('aria-pressed', i === index));
+  $('run-title').textContent = `Run ${index + 1}, ${run.cache} cache`;
+  $('clock').textContent = `${secs(run.total_time)}, ${run.tokens_per_second.toFixed(1)} tokens per second`;
+  $('output').textContent = run.text;
+}
+
+function replay() {
+  select(current);
+  const run = runs[current];
+  const start = performance.now();
+  const step = (now) => {
+    const elapsed = Math.max(0, now - start) / 1000;
+    if (elapsed >= run.total_time) return select(current);
+    $('output').textContent = run.text.slice(0, Math.floor(run.text.length * elapsed / run.total_time));
+    $('clock').textContent = `${secs(elapsed)} of ${secs(run.total_time)}`;
+    frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+
+function render(data) {
+  runs = data.runs;
+  const cold = runs.find((r) => r.cache === 'cold');
+  const warm = runs.filter((r) => r.cache === 'warm').sort((a, b) => a.total_time - b.total_time);
+  const median = warm[Math.floor(warm.length / 2)];
+  const longest = Math.max(...runs.map((r) => r.total_time));
+
+  $('headline').textContent = `The first vLLM run took ${cold.total_time.toFixed(1)} seconds. The next took ${runs[1].total_time.toFixed(1)}.`;
+  $('intro').textContent = `The first run started with an empty kernel cache, so vLLM had to compile its CPU kernels while generating. Later runs reused them and reached a median of ${median.tokens_per_second.toFixed(1)} tokens per second.`;
+
+  runs.forEach((run, i) => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `run ${run.cache}`;
+    const name = document.createElement('span');
+    name.textContent = run.cache === 'cold' ? `${i + 1} cold` : `${i + 1} warm`;
+    const track = document.createElement('span');
+    track.className = 'track';
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    bar.style.width = `${run.total_time / longest * 100}%`;
+    track.append(bar);
+    const figures = document.createElement('span');
+    figures.className = 'figures';
+    figures.textContent = `${secs(run.total_time)}, ${run.tokens_per_second.toFixed(1)} tok/s`;
+    button.append(name, track, figures);
+    button.addEventListener('click', () => select(i));
+    li.append(button);
+    $('runs').append(li);
+  });
+
+  const setup = {
+    Model: 'HuggingFaceTB/SmolLM-135M',
+    Engine: `vLLM ${data.vllm}, PyTorch ${data.torch}`,
+    Machine: `${data.cpu.replaceAll('(R)', '')}, ${data.vcpus} vCPUs, no GPU`,
+    Settings: 'Temperature 0.7, 50 tokens, 128 MB KV cache',
+    Recorded: `${data.recorded} (UTC)`,
+  };
+  for (const [key, value] of Object.entries(setup)) {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = key;
+    dd.textContent = value;
+    $('setup').append(dt, dd);
+  }
+  $('play').disabled = false;
+  $('play').addEventListener('click', replay);
+  select(1);
+}
+
+try {
+  const response = await fetch('results.json');
+  if (!response.ok) throw new Error(response.status);
+  render(await response.json());
+} catch {
+  $('intro').textContent = 'The recorded results could not be loaded. Reload the page to try again.';
+}
+</script>
+</body>
+</html>

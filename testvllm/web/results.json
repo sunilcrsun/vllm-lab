@@ -1,0 +1,52 @@
+{
+  "recorded": "2026-12-23",
+  "vllm": "0.35.0+cpu",
+  "torch": "2.14.0+cpu",
+  "python": "3.12.3",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "vcpus": 4,
+  "runs": [
+    {
+      "cache": "cold",
+      "tokens_per_second": 4.72,
+      "total_time": 10.5919,
+      "generated_tokens": 50,
+      "text": "In simple terms it is a system that can think like a human and learn from experience by providing the same information again and again.\nThis system is very tough to crack because it is based on a new"
+    },
+    {
+      "cache": "warm",
+      "tokens_per_second": 36.42,
+      "total_time": 1.373,
+      "generated_tokens": 50,
+      "text": "In this section, we will talk about large language models, what they are, and how they work. We will also look at some examples of how they can be used in a speech and language therapy setting.\nWhat"
+    },
+    {
+      "cache": "warm",
+      "tokens_per_second": 36.08,
+      "total_time": 1.386,
+      "generated_tokens": 50,
+      "text": "In simple terms it is an artificial intelligence tool that is built on the basis of a large language model. It is a system that can significantly improve the performance of an individual user. It can"
+    },
+    {
+      "cache": "warm",
+      "tokens_per_second": 36.71,
+      "total_time": 1.3622,
+      "generated_tokens": 50,
+      "text": "In simple terms, a large language model (LLM) constitutes a particular type of artificial intelligence (AI). LLMs are built with the assistance of machine learning algorithms to solve a wide range of"
+    },
+    {
+      "cache": "warm",
+      "tokens_per_second": 36.58,
+      "total_time": 1.367,
+      "generated_tokens": 50,
+      "text": "In simple terms it is an artificial intelligence tool that is built on the basis of a large language model. It is a system that can significantly improve the quality of an individual\u2019s speech, making"
+    },
+    {
+      "cache": "warm",
+      "tokens_per_second": 35.53,
+      "total_time": 1.4071,
+      "generated_tokens": 50,
+      "text": "In simple terms it is a system that can generate language based on a large number of inputs. It can be a computer program, or a system that can interpret an input text and use it to generate new text"
+    }
+  ]
+}
